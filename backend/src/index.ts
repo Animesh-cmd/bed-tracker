@@ -48,7 +48,7 @@ app.get("/health", function (_req, res){
 
 app.post("/wards", async function (req, res) {
     const { name } = req.body;
-    if(typeof name !== "string" || typeof name !== null) return res.status(400).json({
+    if(typeof name !== "string" || name.trim() === "") return res.status(400).json({
         error: "Name is required"
     });
     
@@ -56,7 +56,7 @@ app.post("/wards", async function (req, res) {
         "SELECT id from wards WHERE name = $1", [name]
     );
     
-    if(wardExist.rowCount === 1) return res.status(409).json({
+    if(wardExist.rows.length > 0) return res.status(409).json({
         error: `${name} of id : ${wardExist.rows[0].id} already exists.`
     })
 
@@ -124,7 +124,7 @@ app.get("/wards/:wardId/beds", async function (req, res) {
     
     if (wardExist.rows.length === 0){
         return res.status(404).json({
-        error: 'Ward with current id does not exists found'
+        error: 'Ward with current id does not exists'
       });
     }
 

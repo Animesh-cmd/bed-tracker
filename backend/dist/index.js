@@ -39,12 +39,12 @@ app.get("/health", function (_req, res) {
 });
 app.post("/wards", async function (req, res) {
     const { name } = req.body;
-    if (typeof name !== "string" || typeof name !== null)
+    if (typeof name !== "string" || name.trim() === "")
         return res.status(400).json({
             error: "Name is required"
         });
     const wardExist = await pool.query("SELECT id from wards WHERE name = $1", [name]);
-    if (wardExist.rowCount === 1)
+    if (wardExist.rows.length > 0)
         return res.status(409).json({
             error: `${name} of id : ${wardExist.rows[0].id} already exists.`
         });
@@ -85,7 +85,7 @@ app.get("/wards/:wardId/beds", async function (req, res) {
     const wardExist = await pool.query("SELECT name from wards WHERE id = $1", [wardId]);
     if (wardExist.rows.length === 0) {
         return res.status(404).json({
-            error: 'Ward with current id does not exists found'
+            error: 'Ward with current id does not exists'
         });
     }
     const { rows } = await pool.query("SELECT * FROM beds WHERE ward_id = $1 ORDER by label", [wardId]);
