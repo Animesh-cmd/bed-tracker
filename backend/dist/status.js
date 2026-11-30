@@ -1,2 +1,2 @@
-export const STATUS = ['available', ' occupied', ' maintenance', ' reserved'];
+export const STATUS = ['available', 'occupied', 'maintenance', 'reserved'];
 //# sourceMappingURL=status.js.map

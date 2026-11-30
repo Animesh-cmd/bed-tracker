@@ -1,4 +1,4 @@
-import express from "express"
+import express, { type NextFunction, type Request, type Response } from "express"
 import pg from "pg"
 import { STATUS } from "./status.js";
 import { uuidFormat } from "./uuidFormat.js";
@@ -35,6 +35,11 @@ async function main() {
 
 main();
 
+app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    console.error(err);
+    res.status(505).json({ error: "Internal server error" });
+});
+
 app.get("/health", function (_req, res){
     res.status(200).json({
         "status": "All good!"
@@ -43,7 +48,7 @@ app.get("/health", function (_req, res){
 
 app.post("/wards", async function (req, res) {
     const { name } = req.body;
-    if(typeof name !== "string") return res.status(400).json({
+    if(typeof name !== "string" || typeof name !== null) return res.status(400).json({
         error: "Name is required"
     });
     
@@ -51,7 +56,7 @@ app.post("/wards", async function (req, res) {
         "SELECT id from wards WHERE name = $1", [name]
     );
     
-    if(wardExist.rowCount == 1) return res.status(409).json({
+    if(wardExist.rowCount === 1) return res.status(409).json({
         error: `${name} of id : ${wardExist.rows[0].id} already exists.`
     })
 
@@ -64,7 +69,7 @@ app.post("/wards", async function (req, res) {
 
 });
 
-app.get("/wards", async function (_req, res) {
+app.get("/wards", async function (_req, res, next) {
     const { rows } = await pool.query(
         "SELECT * FROM wards ORDER BY name"
     );
@@ -84,7 +89,7 @@ app.post("/wards/:wardId/beds", async function (req, res) {
         "SELECT * FROM beds WHERE label = $1", [label]
     );
 
-    if(labelExistAlready)
+    if(labelExistAlready.rows.length > 0)
         return res.status(409).json({
             error: `${label} already exists`
         });
@@ -141,28 +146,23 @@ app.patch("/beds/:id/status", async function(req, res) {
       });
     }
 
-    const bedExistence = await pool.query("SELECT * FROM beds WHERE id = $1", [bedId]);
-
-    if(bedExistence.rows.length != 1)
-        return res.status(404).json({
-            error: "Bed doesn't exists."
-        });
-
     if(!STATUS.includes(status))
         return res.status(400).json({
             error: `status must be one of ${STATUS}`
         });
 
-    const time = await pool.query("SELECT NOW() AS current_time");
-    const updated_at = time.rows[0].current_time;
-
     const { rows } = await pool.query(
         `UPDATE beds
-        SET status = $1, updated_by = $2, updated_at = $3, version = version + 1
-        WHERE id = $4
+        SET status = $1, updated_by = $2, updated_at = NOW(), version = version + 1
+        WHERE id = $3
         RETURNING *`,
-        [status, updatedBy ?? null, updated_at, bedId]
+        [status, updatedBy ?? null, bedId]
     );
+
+    if(rows.length == 0) 
+        return res.status(404).json({
+            error: "Bed doesn't exists."
+        });
 
     return res.status(200).json(rows[0]);
 });

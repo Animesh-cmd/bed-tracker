@@ -1,1 +1,1 @@
-export const STATUS = ['available', ' occupied', ' maintenance', ' reserved'];
+export const STATUS = ['available', 'occupied', 'maintenance', 'reserved'];
