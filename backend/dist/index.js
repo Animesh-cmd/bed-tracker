@@ -28,10 +28,6 @@ async function main() {
     }
 }
 main();
-app.use((err, _req, res, _next) => {
-    console.error(err);
-    res.status(505).json({ error: "Internal server error" });
-});
 app.get("/health", function (_req, res) {
     res.status(200).json({
         "status": "All good!"
@@ -91,7 +87,7 @@ app.get("/wards/:wardId/beds", async function (req, res) {
     const { rows } = await pool.query("SELECT * FROM beds WHERE ward_id = $1 ORDER by label", [wardId]);
     return res.status(200).json(rows);
 });
-app.patch("/beds/:id/status", async function (req, res) {
+app.patch("/beds/:id/status", async function (req, res, next) {
     const { status, updatedBy } = req.body;
     const bedId = req.params.id;
     if (!uuidFormat.test(bedId)) {
@@ -112,6 +108,10 @@ app.patch("/beds/:id/status", async function (req, res) {
             error: "Bed doesn't exists."
         });
     return res.status(200).json(rows[0]);
+});
+app.use((err, _req, res, _next) => {
+    console.error(err);
+    res.status(500).json({ error: err.cause });
 });
 app.listen(3000, function () {
     console.log("Server running on port 3000");

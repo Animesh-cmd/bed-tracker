@@ -35,18 +35,13 @@ async function main() {
 
 main();
 
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-    console.error(err);
-    res.status(505).json({ error: "Internal server error" });
-});
-
-app.get("/health", function (_req, res){
+app.get("/health", function (_req, res, next){
     res.status(200).json({
         "status": "All good!"
     });
 });
 
-app.post("/wards", async function (req, res) {
+app.post("/wards", async function (req, res, next) {
     const { name } = req.body;
     if(typeof name !== "string" || name.trim() === "") return res.status(400).json({
         error: "Name is required"
@@ -77,7 +72,7 @@ app.get("/wards", async function (_req, res, next) {
     res.json(rows);
 });
 
-app.post("/wards/:wardId/beds", async function (req, res) {
+app.post("/wards/:wardId/beds", async function (req, res, next) {
     const { label } = req.body;
     const { wardId } = req.params;
 
@@ -108,7 +103,7 @@ app.post("/wards/:wardId/beds", async function (req, res) {
     res.status(201).json(rows[0]);
 });
 
-app.get("/wards/:wardId/beds", async function (req, res) {
+app.get("/wards/:wardId/beds", async function (req, res, next) {
     const { wardId } = req.params;
 
     if (!uuidFormat.test(wardId)){
@@ -136,7 +131,7 @@ app.get("/wards/:wardId/beds", async function (req, res) {
     return res.status(200).json(rows);
 });
 
-app.patch("/beds/:id/status", async function(req, res) {
+app.patch("/beds/:id/status", async function(req, res, next) {
     const { status, updatedBy} = req.body;
     const bedId = req.params.id;
     
@@ -165,6 +160,11 @@ app.patch("/beds/:id/status", async function(req, res) {
         });
 
     return res.status(200).json(rows[0]);
+});
+
+app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    console.error(err);
+    res.status(500).json({ error: "Internal server error" });
 });
 
 app.listen(3000, function() {
