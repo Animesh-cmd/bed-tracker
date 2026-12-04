@@ -1,0 +1,5 @@
+export declare class httpError extends Error {
+    statusCode: number;
+    constructor(statusCode: number, message?: string);
+}
+//# sourceMappingURL=errorClass.d.ts.map

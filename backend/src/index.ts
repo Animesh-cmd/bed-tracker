@@ -2,6 +2,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import pg from "pg"
 import { STATUS } from "./status.js";
 import { uuidFormat } from "./uuidFormat.js";
+import type { httpError } from "./errorClass.js";
 const app = express();
 
 app.use(express.json());
@@ -162,9 +163,11 @@ app.patch("/beds/:id/status", async function(req, res, next) {
     return res.status(200).json(rows[0]);
 });
 
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-    console.error(err);
-    res.status(500).json({ error: "Internal server error" });
+app.use((err: httpError, _req: Request, res: Response, _next: NextFunction) => {
+    res.status(err.statusCode || 500).json({
+        success: false,
+        message: err.message || 'Internal Server Error'
+    });
 });
 
 app.listen(3000, function() {

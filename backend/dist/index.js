@@ -28,12 +28,12 @@ async function main() {
     }
 }
 main();
-app.get("/health", function (_req, res) {
+app.get("/health", function (_req, res, next) {
     res.status(200).json({
         "status": "All good!"
     });
 });
-app.post("/wards", async function (req, res) {
+app.post("/wards", async function (req, res, next) {
     const { name } = req.body;
     if (typeof name !== "string" || name.trim() === "")
         return res.status(400).json({
@@ -51,7 +51,7 @@ app.get("/wards", async function (_req, res, next) {
     const { rows } = await pool.query("SELECT * FROM wards ORDER BY name");
     res.json(rows);
 });
-app.post("/wards/:wardId/beds", async function (req, res) {
+app.post("/wards/:wardId/beds", async function (req, res, next) {
     const { label } = req.body;
     const { wardId } = req.params;
     if (!label)
@@ -71,7 +71,7 @@ app.post("/wards/:wardId/beds", async function (req, res) {
     const { rows } = await pool.query("INSERT INTO beds (ward_id, label) VALUES ($1, $2) RETURNING *", [wardId, label]);
     res.status(201).json(rows[0]);
 });
-app.get("/wards/:wardId/beds", async function (req, res) {
+app.get("/wards/:wardId/beds", async function (req, res, next) {
     const { wardId } = req.params;
     if (!uuidFormat.test(wardId)) {
         return res.status(400).json({
@@ -110,8 +110,10 @@ app.patch("/beds/:id/status", async function (req, res, next) {
     return res.status(200).json(rows[0]);
 });
 app.use((err, _req, res, _next) => {
-    console.error(err);
-    res.status(500).json({ error: err.cause });
+    res.status(err.statusCode || 501).json({
+        success: false,
+        message: err.message || 'Internal Server Error'
+    });
 });
 app.listen(3000, function () {
     console.log("Server running on port 3000");
