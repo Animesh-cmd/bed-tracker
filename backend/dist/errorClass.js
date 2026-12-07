@@ -1,8 +1,8 @@
 export class httpError extends Error {
-    statusCode;
-    constructor(statusCode, message) {
+    SQLSTATE;
+    constructor(SQLSTATE, message) {
         super(message);
-        this.statusCode = statusCode;
+        this.SQLSTATE = SQLSTATE;
     }
 }
 //# sourceMappingURL=errorClass.js.map

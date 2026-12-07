@@ -2,118 +2,172 @@ import express, {} from "express";
 import pg from "pg";
 import { STATUS } from "./status.js";
 import { uuidFormat } from "./uuidFormat.js";
-const app = express();
-app.use(express.json());
 const pool = new pg.Pool({
     host: "localhost",
-    port: 5433,
+    port: process.env.PORT ? Number(process.env.PORT) : undefined,
     user: "bedtracker",
-    password: "devpassword",
+    password: "process.env.DATABASE_PASSWORD",
     database: "bedtracker",
     connectionTimeoutMillis: 3000
 });
+const app = express();
+app.use(express.json());
+app.use((req, res, next) => {
+    req.body = req.body || {};
+    next();
+});
 async function main() {
     try {
-        const result = await pool.query("SELECT NOW() AS current_time");
+        const result = await pool.query("SELECT NOW()");
         console.log("database connected successfully.");
-        console.log("Database time:", result.rows[0].current_time);
+        console.log("Database time:", result.rows[0]);
     }
     catch (error) {
         console.error("Database connection/query failed: ");
-        if (error instanceof Error)
-            console.error(error.message);
-        else
-            console.error("Unknown error:", error);
         process.exitCode = 1;
     }
 }
 main();
-app.get("/health", function (_req, res, next) {
+app.get("/health", function (_req, res) {
     res.status(200).json({
-        "status": "All good!"
+        success: true,
+        message: "All good!"
     });
 });
-app.post("/wards", async function (req, res, next) {
-    const { name } = req.body;
-    if (typeof name !== "string" || name.trim() === "")
+app.post("/wards", async function (req, res) {
+    const { name } = req.body.trim().toUpperCase();
+    if (typeof name !== "string" || name === "")
         return res.status(400).json({
-            error: "Name is required"
+            success: false,
+            message: "Name is required"
         });
     const wardExist = await pool.query("SELECT id from wards WHERE name = $1", [name]);
     if (wardExist.rows.length > 0)
         return res.status(409).json({
-            error: `${name} of id : ${wardExist.rows[0].id} already exists.`
+            success: false,
+            message: `${name} of id : ${wardExist.rows[0].id} already exists.`
         });
     const { rows } = await pool.query("INSERT INTO wards (name) VALUES ($1) RETURNING *", [name]);
     return res.status(201).json(rows[0]);
 });
-app.get("/wards", async function (_req, res, next) {
+app.get("/wards", async function (_req, res) {
     const { rows } = await pool.query("SELECT * FROM wards ORDER BY name");
     res.json(rows);
 });
-app.post("/wards/:wardId/beds", async function (req, res, next) {
+app.post("/wards/:wardId/beds", async function (req, res) {
     const { label } = req.body;
     const { wardId } = req.params;
     if (!label)
         return res.status(400).json({
-            error: "label is required"
+            success: false,
+            message: "label is required"
         });
-    const labelExistAlready = await pool.query("SELECT * FROM beds WHERE label = $1", [label]);
+    if (!uuidFormat.test(wardId))
+        return res.status(400).json({
+            success: false,
+            message: 'Invalid ward id'
+        });
+    const wardExist = await pool.query("SELECT * FROM wards WHERE wardId = $1", [wardId]);
+    if (wardExist.rows.length === 0)
+        return res.status(400).json({
+            success: false,
+            message: "Ward doesn't exists"
+        });
+    const labelExistAlready = await pool.query("SELECT $1 FROM beds WHERE wardId = $2", [label, wardId]);
     if (labelExistAlready.rows.length > 0)
         return res.status(409).json({
-            error: `${label} already exists`
+            success: false,
+            message: `${label} already exists`
         });
-    if (!uuidFormat.test(wardId)) {
-        return res.status(400).json({
-            error: 'Invalid ward id'
-        });
-    }
     const { rows } = await pool.query("INSERT INTO beds (ward_id, label) VALUES ($1, $2) RETURNING *", [wardId, label]);
     res.status(201).json(rows[0]);
 });
-app.get("/wards/:wardId/beds", async function (req, res, next) {
+app.get("/wards/:wardId/beds", async function (req, res) {
     const { wardId } = req.params;
-    if (!uuidFormat.test(wardId)) {
+    if (!uuidFormat.test(wardId))
         return res.status(400).json({
-            error: 'Invalid ward id'
+            success: false,
+            message: 'Invalid ward id'
         });
-    }
     const wardExist = await pool.query("SELECT name from wards WHERE id = $1", [wardId]);
-    if (wardExist.rows.length === 0) {
+    if (wardExist.rows.length === 0)
         return res.status(404).json({
-            error: 'Ward with current id does not exists'
+            success: false,
+            message: 'Ward with current id does not exists'
         });
-    }
     const { rows } = await pool.query("SELECT * FROM beds WHERE ward_id = $1 ORDER by label", [wardId]);
     return res.status(200).json(rows);
 });
-app.patch("/beds/:id/status", async function (req, res, next) {
+app.patch("/beds/:id/status", async function (req, res) {
     const { status, updatedBy } = req.body;
     const bedId = req.params.id;
-    if (!uuidFormat.test(bedId)) {
+    if (!uuidFormat.test(bedId))
         return res.status(400).json({
-            error: 'Invalid input syntax bed id'
+            success: false,
+            message: 'Invalid input syntax bed id'
         });
-    }
     if (!STATUS.includes(status))
         return res.status(400).json({
+            success: false,
             error: `status must be one of ${STATUS}`
         });
     const { rows } = await pool.query(`UPDATE beds
         SET status = $1, updated_by = $2, updated_at = NOW(), version = version + 1
         WHERE id = $3
         RETURNING *`, [status, updatedBy ?? null, bedId]);
-    if (rows.length == 0)
+    if (rows.length === 0)
         return res.status(404).json({
-            error: "Bed doesn't exists."
+            success: false,
+            message: "Bed doesn't exists."
         });
     return res.status(200).json(rows[0]);
 });
 app.use((err, _req, res, _next) => {
-    res.status(err.statusCode || 501).json({
-        success: false,
-        message: err.message || 'Internal Server Error'
-    });
+    switch (err.SQLSTATE) {
+        case '23000':
+            res.status(400).json({
+                success: false,
+                message: 'integrity_constraint_violation'
+            });
+            break;
+        case '23001':
+            res.status(400).json({
+                success: false,
+                message: 'restrict_violation'
+            });
+            break;
+        case '23502':
+            res.status(400).json({
+                success: false,
+                message: 'not_null_violation'
+            });
+            break;
+        case '23503':
+            res.status(400).json({
+                success: false,
+                message: 'foreign_key_violation'
+            });
+        case '23505':
+            res.status(400).json({
+                success: false,
+                message: 'unique_violation'
+            });
+        case '23514':
+            res.status(400).json({
+                success: false,
+                message: 'check_violation'
+            });
+        case '23P01':
+            res.status(400).json({
+                success: false,
+                message: 'exclusion_violation'
+            });
+        default:
+            res.status(500).json({
+                success: false,
+                message: 'Internal Server Error'
+            });
+    }
 });
 app.listen(3000, function () {
     console.log("Server running on port 3000");
