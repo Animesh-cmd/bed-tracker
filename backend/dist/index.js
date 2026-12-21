@@ -2,11 +2,13 @@ import express, {} from "express";
 import pg from "pg";
 import { STATUS } from "./status.js";
 import { uuidFormat } from "./uuidFormat.js";
+import dotenv from 'dotenv';
+dotenv.config();
 const pool = new pg.Pool({
     host: "localhost",
     port: process.env.PORT ? Number(process.env.PORT) : undefined,
     user: "bedtracker",
-    password: "process.env.DATABASE_PASSWORD",
+    password: process.env.DATABASE_PASSWORD,
     database: "bedtracker",
     connectionTimeoutMillis: 3000
 });
@@ -25,6 +27,7 @@ async function main() {
     catch (error) {
         console.error("Database connection/query failed: ");
         process.exitCode = 1;
+        return;
     }
 }
 main();
