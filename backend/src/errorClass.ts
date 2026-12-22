@@ -1,8 +1,8 @@
 export class httpError extends Error{
-    SQLSTATE: string
+    code: string
 
-    constructor(SQLSTATE: string, message?: string){
+    constructor(code: string, message?: string){
         super(message);
-        this.SQLSTATE = SQLSTATE;
+        this.code = code;
     }
 }

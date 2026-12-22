@@ -20,7 +20,7 @@ const app = express();
 
 app.use(express.json());
 
-app.use((req, res, next) => {
+app.use((req, _res, next) => {
   req.body = req.body || {};
   next();
 });
@@ -50,24 +50,26 @@ app.get("/health", function (_req, res){
 });
 
 app.post("/wards", async function (req, res) {
-    const { name } = req.body.trim().toUpperCase();
-    if(typeof name !== "string" || name === "") return res.status(400).json({
+    const { name } = req.body;
+
+    const formattedName = name.trim().toUpperCase();
+    if(typeof formattedName !== "string" || formattedName === "") return res.status(400).json({
         success: false,
         message: "Name is required"
     });
 
     const wardExist = await pool.query(
-        "SELECT id from wards WHERE name = $1", [name]
+        "SELECT id from wards WHERE name = $1", [formattedName]
     );
     
     if(wardExist.rows.length > 0) return res.status(409).json({
         success: false,
-        message: `${name} of id : ${wardExist.rows[0].id} already exists.`
+        message: `${formattedName} of id : ${wardExist.rows[0].id} already exists.`
     })
 
     const {rows} = await pool.query(
         "INSERT INTO wards (name) VALUES ($1) RETURNING *",
-        [name]
+        [formattedName]
     );
 
     return res.status(201).json(rows[0]);
@@ -97,7 +99,7 @@ app.post("/wards/:wardId/beds", async function (req, res) {
     });
 
     const wardExist = await pool.query(
-        "SELECT * FROM wards WHERE wardId = $1", [wardId]
+        "SELECT * FROM wards WHERE id = $1", [wardId]
     );
     if(wardExist.rows.length === 0) return res.status(400).json({
         success: false,
@@ -178,7 +180,9 @@ app.patch("/beds/:id/status", async function(req, res) {
 });
 
 app.use((err: httpError, _req: Request, res: Response, _next: NextFunction) => {
-    switch(err.SQLSTATE){
+    console.error(err);
+    
+    switch(err.code){
         case '23000':
             res.status(400).json({
                 success: false,
@@ -202,21 +206,31 @@ app.use((err: httpError, _req: Request, res: Response, _next: NextFunction) => {
                 success: false,
                 message: 'foreign_key_violation'
             });
+            break;
         case '23505':
             res.status(400).json({
                 success: false,
                 message: 'unique_violation'
             });	
+            break;
         case '23514':
             res.status(400).json({
                 success: false,
                 message: 'check_violation'
             });	
+            break;
         case '23P01':
             res.status(400).json({
                 success: false,
                 message: 'exclusion_violation'
             });
+            break;
+        case 'ECONNREFUSED':
+            res.status(400).json({
+                success: false,
+                message: "database isn't connected"
+            });
+            break;
         default:
             res.status(500).json({
                 success: false,

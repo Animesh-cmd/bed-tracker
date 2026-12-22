@@ -1,1 +1,1 @@
-{"version":3,"file":"errorClass.d.ts","sourceRoot":"","sources":["../src/errorClass.ts"],"names":[],"mappings":"AAAA,qBAAa,SAAU,SAAQ,KAAK;IAChC,QAAQ,EAAE,MAAM,CAAA;IAEhB,YAAY,QAAQ,EAAE,MAAM,EAAE,OAAO,CAAC,EAAE,MAAM,EAG7C;CACJ"}
+{"version":3,"file":"errorClass.d.ts","sourceRoot":"","sources":["../src/errorClass.ts"],"names":[],"mappings":"AAAA,qBAAa,SAAU,SAAQ,KAAK;IAChC,IAAI,EAAE,MAAM,CAAA;IAEZ,YAAY,IAAI,EAAE,MAAM,EAAE,OAAO,CAAC,EAAE,MAAM,EAGzC;CACJ"}

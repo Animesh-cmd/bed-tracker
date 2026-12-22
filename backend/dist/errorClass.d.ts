@@ -1,5 +1,5 @@
 export declare class httpError extends Error {
-    SQLSTATE: string;
-    constructor(SQLSTATE: string, message?: string);
+    code: string;
+    constructor(code: string, message?: string);
 }
 //# sourceMappingURL=errorClass.d.ts.map

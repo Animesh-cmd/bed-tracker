@@ -14,7 +14,7 @@ const pool = new pg.Pool({
 });
 const app = express();
 app.use(express.json());
-app.use((req, res, next) => {
+app.use((req, _res, next) => {
     req.body = req.body || {};
     next();
 });
@@ -126,7 +126,8 @@ app.patch("/beds/:id/status", async function (req, res) {
     return res.status(200).json(rows[0]);
 });
 app.use((err, _req, res, _next) => {
-    switch (err.SQLSTATE) {
+    console.error(err);
+    switch (err.code) {
         case '23000':
             res.status(400).json({
                 success: false,
@@ -150,21 +151,31 @@ app.use((err, _req, res, _next) => {
                 success: false,
                 message: 'foreign_key_violation'
             });
+            break;
         case '23505':
             res.status(400).json({
                 success: false,
                 message: 'unique_violation'
             });
+            break;
         case '23514':
             res.status(400).json({
                 success: false,
                 message: 'check_violation'
             });
+            break;
         case '23P01':
             res.status(400).json({
                 success: false,
                 message: 'exclusion_violation'
             });
+            break;
+        case 'ECONNREFUSED':
+            res.status(400).json({
+                success: false,
+                message: "database isn't connected"
+            });
+            break;
         default:
             res.status(500).json({
                 success: false,
