@@ -107,7 +107,7 @@ app.post("/wards/:wardId/beds", async function (req, res) {
     });
         
     const labelExistAlready = await pool.query(
-        "SELECT $1 FROM beds WHERE wardId = $2", [label, wardId]
+        "SELECT $1 FROM beds WHERE ward_id = $2", [label, wardId]
     );
 
     if(labelExistAlready.rows.length > 0)return res.status(409).json({
@@ -179,64 +179,60 @@ app.patch("/beds/:id/status", async function(req, res) {
     return res.status(200).json(rows[0]);
 });
 
-app.use((err: httpError, _req: Request, res: Response, _next: NextFunction) => {
-    console.error(err);
-    
-    switch(err.code){
-        case '23000':
-            res.status(400).json({
-                success: false,
-                message: 'integrity_constraint_violation'
-            });
-            break;
-        case '23001':
-            res.status(400).json({
-                success: false,
-                message: 'restrict_violation'
-            });
-            break;
-        case '23502':
-            res.status(400).json({
-                success: false,
-                message: 'not_null_violation'
-            });
-            break;
-        case '23503':
-            res.status(400).json({
-                success: false,
-                message: 'foreign_key_violation'
-            });
-            break;
-        case '23505':
-            res.status(400).json({
-                success: false,
-                message: 'unique_violation'
-            });	
-            break;
-        case '23514':
-            res.status(400).json({
-                success: false,
-                message: 'check_violation'
-            });	
-            break;
-        case '23P01':
-            res.status(400).json({
-                success: false,
-                message: 'exclusion_violation'
-            });
-            break;
-        case 'ECONNREFUSED':
-            res.status(400).json({
-                success: false,
-                message: "database isn't connected"
-            });
-            break;
-        default:
-            res.status(500).json({
-                success: false,
-                message: 'Internal Server Error'
-            });
+app.use((err: httpError, _req: Request, res: Response, next: NextFunction) => {
+    if(res.headersSent){
+        return next(err);
     }
+    console.error(err);
+
+    const statusCodesMap : Record<string, {status: number, message: string}>  = {
+        '22P02': {
+            status: 400,
+            message: 'invalid_input_syntax'
+        },
+        '23000': {
+            status: 400,
+            message: 'integrity_constraint_violation'
+        },
+        '23001': {
+            status: 400,
+            message: 'restrict_violation'
+        },
+        '23502': {
+            status: 400,
+            message: 'not_null_violation'
+        },
+        '23503': {
+            status: 400,
+            message: 'foreign_key_violation'
+        },
+        '23505': {
+            status: 409,
+            message: 'unique_violation'
+        },
+        '23514': {
+            status: 400,
+            message: 'check_violation'
+        },
+        '23P01': {
+            status: 400,
+            message: "unique_violation"
+        },
+        'ECONNREFUSED': {
+            status: 503,
+            message: "database isn't connected"
+        },
+    };
+
+    const statusCode = statusCodesMap[err.code] ?? {
+        status: 500,
+        message: "Internal Server Error"
+    }
+    
+    res.status(statusCode.status).json({
+        success: false,
+        message: statusCode.message
+    });
 });
 
 app.listen(3000, function() {
