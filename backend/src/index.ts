@@ -8,11 +8,11 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const pool = new pg.Pool({
-    host: "localhost",
-    port: process.env.PORT ? Number(process.env.PORT) : undefined,
-    user: "bedtracker",
-    password: process.env.DATABASE_PASSWORD,
-    database: "bedtracker",
+    host: process.env.HOST,
+    port: Number(process.env.DB_PORT ?? 5433),
+    user: process.env.USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DATABASE,
     connectionTimeoutMillis: 3000
 });
 
@@ -227,6 +227,6 @@ app.use((err: httpError, _req: Request, res: Response, next: NextFunction) => {
     });
 });
 
-app.listen(3000, function() {
+app.listen(process.env.PORT, function() {
     console.log("Server running on port 3000");
 });
