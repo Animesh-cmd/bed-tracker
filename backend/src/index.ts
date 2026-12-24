@@ -58,21 +58,17 @@ app.post("/wards", async function (req, res) {
         message: "Name is required"
     });
 
-    const wardExist = await pool.query(
-        "SELECT id from wards WHERE name = $1", [formattedName]
-    );
-    
-    if(wardExist.rows.length > 0) return res.status(409).json({
-        success: false,
-        message: `${formattedName} of id : ${wardExist.rows[0].id} already exists.`
-    })
-
-    const {rows} = await pool.query(
+    const rows = await pool.query(
         "INSERT INTO wards (name) VALUES ($1) RETURNING *",
         [formattedName]
     );
 
-    return res.status(201).json(rows[0]);
+    if(rows.rowCount === 0)return res.status(409).json({
+        success: false,
+        message: 'Ward already exists.'
+    });
+
+    return res.status(201).json(rows);
 
 });
 
@@ -105,22 +101,18 @@ app.post("/wards/:wardId/beds", async function (req, res) {
         success: false,
         message: "Ward doesn't exists"
     });
-        
-    const labelExistAlready = await pool.query(
-        "SELECT $1 FROM beds WHERE ward_id = $2", [label, wardId]
-    );
 
-    if(labelExistAlready.rows.length > 0)return res.status(409).json({
-        success: false,
-        message: `${label} already exists`
-    });
-
-    const { rows } = await pool.query(
+    const rows = await pool.query(
         "INSERT INTO beds (ward_id, label) VALUES ($1, $2) RETURNING *",
         [wardId, label]
     );
 
-    res.status(201).json(rows[0]);
+    if(rows.rowCount === 0)return res.status(409).json({
+        success: false,
+        message: `${label} already exists`
+    });
+
+    res.status(201).json(rows);
 });
 
 app.get("/wards/:wardId/beds", async function (req, res) {
